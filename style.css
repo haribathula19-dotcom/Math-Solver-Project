@@ -1,0 +1,45 @@
+/* Smart Math Solver - Black & Gold Theme */
+
+.stApp {
+    background-color: #101010;
+    color: #ffffff;
+}
+
+h1, h2, h3 {
+    color: #D4AF37 !important;
+}
+
+.stTextInput label {
+    color: #D4AF37 !important;
+}
+
+.stTextInput input {
+    background-color: #222222;
+    color: white;
+    border: 1px solid #D4AF37;
+    border-radius: 10px;
+}
+
+.stButton button {
+    background-color: #D4AF37;
+    color: #101010;
+    border-radius: 10px;
+    border: none;
+    font-weight: bold;
+    padding: 10px 25px;
+}
+
+.stButton button:hover {
+    background-color: #F5D76E;
+    color: #000000;
+}
+
+.stSuccess {
+    background-color: #252116;
+    border: 1px solid #D4AF37;
+    border-radius: 10px;
+}
+
+.stCaption {
+    color: #D4AF37;
+}
