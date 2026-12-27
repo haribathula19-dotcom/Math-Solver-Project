@@ -9,19 +9,22 @@ st.set_page_config(
     layout="centered"
 )
 
-# Load Black and Gold Theme
+# LOAD BLACK AND GOLD THEME
 with open("style.css", encoding="utf-8") as f:
     st.markdown(
         f"<style>{f.read()}</style>",
         unsafe_allow_html=True
     )
 
-# Initialize History
+# INITIALIZE HISTORY
 if "history" not in st.session_state:
     st.session_state.history = []
 
 
-# MATRIX INPUT VALIDATION
+# ==================================================
+# HELPER FUNCTIONS
+# ==================================================
+
 def parse_matrix(raw):
 
     data = ast.literal_eval(raw)
@@ -46,7 +49,30 @@ def parse_matrix(raw):
     return sp.Matrix(data)
 
 
+def save_history(problem, answer, answer_latex, steps):
+
+    st.session_state.history.insert(
+        0,
+        {
+            "problem": problem,
+            "answer": answer,
+            "answer_latex": answer_latex,
+            "steps": steps
+        }
+    )
+
+
+def display_steps(steps):
+
+    for heading, content in steps:
+        st.write(f"**{heading}**")
+        st.latex(content)
+
+
+# ==================================================
 # APP HEADING
+# ==================================================
+
 st.title("🧮 Smart Math Solver")
 st.subheader("Your Personal Mathematics Assistant")
 
@@ -56,7 +82,9 @@ mode = st.selectbox(
     "Select Calculator",
     [
         "Equation & Expression Solver",
-        "Matrices & Determinants"
+        "Matrices & Determinants",
+        "Differentiation",
+        "Integration"
     ]
 )
 
@@ -82,7 +110,6 @@ if mode == "Equation & Expression Solver":
                 steps = []
                 solution_text = ""
 
-                # EQUATION SOLVING
                 if "=" in problem:
 
                     left, right = problem.split("=", 1)
@@ -114,7 +141,6 @@ if mode == "Equation & Expression Solver":
                         poly = sp.Poly(difference, x)
                         degree = poly.degree()
 
-                        # LINEAR EQUATION
                         if degree == 1:
 
                             coefficient = poly.coeff_monomial(x)
@@ -140,7 +166,6 @@ if mode == "Equation & Expression Solver":
 
                             solution_text = f"{x} = {answer}"
 
-                        # QUADRATIC EQUATION
                         elif degree == 2:
 
                             factorized = sp.factor(difference)
@@ -155,13 +180,12 @@ if mode == "Equation & Expression Solver":
 
                                 steps.append((
                                     "Step 4: Equate each factor to zero",
-                                    "Each factor is set equal to zero."
+                                    r"\text{Set each factor equal to zero}"
                                 ))
 
                                 for factor in sp.Mul.make_args(factorized):
 
                                     if factor.has(x):
-
                                         steps.append((
                                             "Factor",
                                             sp.latex(factor) + " = 0"
@@ -194,7 +218,6 @@ if mode == "Equation & Expression Solver":
                                 ))
 
                             for value in solutions:
-
                                 steps.append((
                                     "Solution",
                                     sp.latex(x) + " = " + sp.latex(value)
@@ -208,7 +231,7 @@ if mode == "Equation & Expression Solver":
 
                             steps.append((
                                 "Step 3: Solve the equation",
-                                str(solutions)
+                                sp.latex(solutions)
                             ))
 
                             solution_text = str(solutions)
@@ -219,12 +242,11 @@ if mode == "Equation & Expression Solver":
 
                         steps.append((
                             "Step 3: Solve the equation",
-                            str(solutions)
+                            sp.latex(solutions)
                         ))
 
                         solution_text = str(solutions)
 
-                # EXPRESSION SOLVING
                 else:
 
                     expression = sp.sympify(problem)
@@ -250,40 +272,24 @@ if mode == "Equation & Expression Solver":
 
                     solution_text = str(expanded)
 
-                # DISPLAY SOLUTION
                 st.success("Solution generated successfully!")
 
-                for heading, content in steps:
-
-                    st.write(f"### {heading}")
-
-                    try:
-                        st.latex(content)
-                    except Exception:
-                        st.write(content)
+                display_steps(steps)
 
                 st.write("### Final Answer")
                 st.success(solution_text)
 
-                # SAVE HISTORY
-                st.session_state.history.insert(
-                    0,
-                    {
-                        "problem": problem,
-                        "answer": solution_text,
-                        "answer_latex": None,
-                        "steps": steps
-                    }
+                save_history(
+                    problem,
+                    solution_text,
+                    None,
+                    steps
                 )
 
             except Exception:
-
-                st.error(
-                    "Invalid expression! Please try again."
-                )
+                st.error("Invalid expression! Please try again.")
 
         else:
-
             st.warning("Please enter a mathematical problem.")
 
 
@@ -356,7 +362,6 @@ elif mode == "Matrices & Determinants":
 
             result = None
 
-            # DETERMINANT
             if operation == "Determinant":
 
                 if A.rows != A.cols:
@@ -399,7 +404,6 @@ elif mode == "Matrices & Determinants":
 
                 result = det
 
-            # INVERSE
             elif operation == "Inverse":
 
                 if A.rows != A.cols:
@@ -426,7 +430,6 @@ elif mode == "Matrices & Determinants":
                     sp.latex(result)
                 ))
 
-            # TRANSPOSE
             elif operation == "Transpose":
 
                 result = A.T
@@ -436,7 +439,6 @@ elif mode == "Matrices & Determinants":
                     sp.latex(result)
                 ))
 
-            # RANK
             elif operation == "Rank":
 
                 result = A.rank()
@@ -446,7 +448,6 @@ elif mode == "Matrices & Determinants":
                     r"\operatorname{Rank}(A) = " + sp.latex(result)
                 ))
 
-            # TRACE
             elif operation == "Trace":
 
                 if A.rows != A.cols:
@@ -461,7 +462,6 @@ elif mode == "Matrices & Determinants":
                     r"\operatorname{Trace}(A) = " + sp.latex(result)
                 ))
 
-            # OPERATIONS WITH TWO MATRICES
             else:
 
                 B = parse_matrix(matrix_b_input)
@@ -516,58 +516,269 @@ elif mode == "Matrices & Determinants":
                         sp.latex(result)
                     ))
 
-            # DISPLAY MATRIX STEPS
             st.write("### Step-by-Step Solution")
+            display_steps(steps[1:])
 
-            for heading, content in steps[1:]:
-
-                st.write(f"**{heading}**")
-
-                try:
-                    st.latex(content)
-                except Exception:
-                    st.write(content)
-
-            # FINAL ANSWER
             st.write("### Final Answer")
 
             if isinstance(result, sp.MatrixBase):
-
                 st.latex(sp.latex(result))
-
-                answer_text = str(result)
-                answer_latex = sp.latex(result)
-
             else:
-
                 st.success(str(result))
 
-                answer_text = str(result)
-                answer_latex = sp.latex(result)
+            answer_text = str(result)
+            answer_latex = sp.latex(result)
 
-            # SAVE MATRIX HISTORY
-            st.session_state.history.insert(
-                0,
-                {
-                    "problem": (
-                        operation
-                        + " | A = "
-                        + matrix_a_input
-                        + (
-                            " | B = " + matrix_b_input
-                            if operation in binary_operations
-                            else ""
-                        )
-                    ),
-                    "answer": answer_text,
-                    "answer_latex": answer_latex,
-                    "steps": steps
-                }
+            save_history(
+                operation + " | A = " + matrix_a_input
+                + (
+                    " | B = " + matrix_b_input
+                    if operation in binary_operations
+                    else ""
+                ),
+                answer_text,
+                answer_latex,
+                steps
             )
 
         except Exception as error:
-
             st.error(str(error))
+
+
+# ==================================================
+# MODULE 3: DIFFERENTIATION
+# ==================================================
+
+elif mode == "Differentiation":
+
+    st.write("### Differentiation Calculator")
+
+    st.info(
+        "Calculate derivatives of mathematical expressions."
+    )
+
+    expression_input = st.text_input(
+        "Enter the expression:",
+        placeholder="Example: x**2 + 3*x"
+    )
+
+    variable_name = st.text_input(
+        "Differentiation variable:",
+        value="x"
+    )
+
+    order = st.selectbox(
+        "Select Derivative Order",
+        [1, 2, 3, 4, 5]
+    )
+
+    if st.button("Differentiate 🚀", key="differentiate"):
+
+        try:
+
+            if not expression_input.strip():
+                raise ValueError("Please enter an expression.")
+
+            if not variable_name.isidentifier():
+                raise ValueError("Enter a valid variable name.")
+
+            x = sp.Symbol(variable_name)
+
+            expression = sp.sympify(
+                expression_input,
+                locals={variable_name: x}
+            )
+
+            steps = []
+
+            steps.append((
+                "Step 1: Given Expression",
+                sp.latex(expression)
+            ))
+
+            steps.append((
+                "Step 2: Apply Differentiation",
+                r"\frac{d}{d" + variable_name + "}"
+                + r"\left(" + sp.latex(expression) + r"\right)"
+            ))
+
+            current = expression
+
+            for i in range(1, order + 1):
+
+                current = sp.diff(current, x)
+
+                steps.append((
+                    f"Step {i + 2}: Derivative {i}",
+                    sp.latex(current)
+                ))
+
+            st.success("Differentiation completed successfully!")
+
+            st.write("### Step-by-Step Solution")
+            display_steps(steps)
+
+            st.write("### Final Answer")
+            st.latex(sp.latex(current))
+
+            save_history(
+                f"Derivative of {expression_input} "
+                f"(Order {order}, variable {variable_name})",
+                str(current),
+                sp.latex(current),
+                steps
+            )
+
+        except Exception as error:
+            st.error(f"Unable to differentiate: {error}")
+
+
+# ==================================================
+# MODULE 4: INTEGRATION
+# ==================================================
+
+elif mode == "Integration":
+
+    st.write("### Integration Calculator")
+
+    st.info(
+        "Calculate indefinite and definite integrals."
+    )
+
+    expression_input = st.text_input(
+        "Enter the expression:",
+        placeholder="Example: x**2 + 3*x"
+    )
+
+    variable_name = st.text_input(
+        "Integration variable:",
+        value="x"
+    )
+
+    integration_type = st.radio(
+        "Select Integration Type",
+        [
+            "Indefinite Integration",
+            "Definite Integration"
+        ]
+    )
+
+    lower_limit = 0
+    upper_limit = 1
+
+    if integration_type == "Definite Integration":
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            lower_limit = st.text_input(
+                "Lower Limit",
+                value="0"
+            )
+
+        with col2:
+            upper_limit = st.text_input(
+                "Upper Limit",
+                value="2"
+            )
+
+    if st.button("Integrate 🚀", key="integrate"):
+
+        try:
+
+            if not expression_input.strip():
+                raise ValueError("Please enter an expression.")
+
+            if not variable_name.isidentifier():
+                raise ValueError("Enter a valid variable name.")
+
+            x = sp.Symbol(variable_name)
+
+            expression = sp.sympify(
+                expression_input,
+                locals={variable_name: x}
+            )
+
+            steps = []
+
+            steps.append((
+                "Step 1: Given Expression",
+                sp.latex(expression)
+            ))
+
+            if integration_type == "Indefinite Integration":
+
+                steps.append((
+                    "Step 2: Apply Integration",
+                    r"\int " + sp.latex(expression)
+                    + r"\,d" + variable_name
+                ))
+
+                result = sp.integrate(expression, x)
+
+                steps.append((
+                    "Step 3: Integrate the expression",
+                    sp.latex(result)
+                ))
+
+                final_latex = sp.latex(result) + " + C"
+                answer_text = str(result) + " + C"
+
+            else:
+
+                a = sp.sympify(lower_limit)
+                b = sp.sympify(upper_limit)
+
+                steps.append((
+                    "Step 2: Apply Definite Integration",
+                    r"\int_{" + sp.latex(a) + "}^{" + sp.latex(b)
+                    + "} " + sp.latex(expression)
+                    + r"\,d" + variable_name
+                ))
+
+                antiderivative = sp.integrate(expression, x)
+
+                steps.append((
+                    "Step 3: Find the Antiderivative",
+                    sp.latex(antiderivative)
+                ))
+
+                steps.append((
+                    "Step 4: Apply Upper and Lower Limits",
+                    r"F(" + sp.latex(b) + r") - F("
+                    + sp.latex(a) + ")"
+                ))
+
+                result = sp.integrate(
+                    expression,
+                    (x, a, b)
+                )
+
+                steps.append((
+                    "Step 5: Calculate the Final Value",
+                    sp.latex(result)
+                ))
+
+                final_latex = sp.latex(result)
+                answer_text = str(result)
+
+            st.success("Integration completed successfully!")
+
+            st.write("### Step-by-Step Solution")
+            display_steps(steps)
+
+            st.write("### Final Answer")
+            st.latex(final_latex)
+
+            save_history(
+                f"{integration_type}: {expression_input}",
+                answer_text,
+                final_latex,
+                steps
+            )
+
+        except Exception as error:
+            st.error(f"Unable to integrate: {error}")
 
 
 # ==================================================
@@ -601,23 +812,13 @@ if st.session_state.history:
 
             st.write("**Complete Step-by-Step Solution:**")
 
-            for heading, content in item["steps"]:
-
-                st.write(f"**{heading}**")
-
-                try:
-                    st.latex(content)
-                except Exception:
-                    st.write(content)
+            display_steps(item["steps"])
 
             st.write("**Final Answer:**")
 
             if item.get("answer_latex"):
-
                 st.latex(item["answer_latex"])
-
             else:
-
                 st.success(item["answer"])
 
 else:
