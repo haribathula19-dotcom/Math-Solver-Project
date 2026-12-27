@@ -15,7 +15,7 @@ with open("style.css", encoding="utf-8") as f:
         unsafe_allow_html=True
     )
 
-# Initialize Solution History
+# Initialize History
 if "history" not in st.session_state:
     st.session_state.history = []
 
@@ -35,6 +35,7 @@ if st.button("Solve Now 🚀"):
     if problem.strip():
 
         try:
+            steps = []
             solution_text = ""
 
             # EQUATION SOLVING
@@ -47,19 +48,16 @@ if st.button("Solve Now 🚀"):
 
                 equation = sp.Eq(lhs, rhs)
 
-                st.success("Equation detected!")
-
-                st.write("### Step 1: Given Equation")
-                st.latex(sp.latex(equation))
-
-                st.write("### Step 2: Bring all terms to one side")
+                steps.append(("Step 1: Given Equation", sp.latex(equation)))
 
                 difference = sp.expand(lhs - rhs)
-                st.latex(sp.latex(difference) + " = 0")
 
-                variables = list(
-                    lhs.free_symbols | rhs.free_symbols
-                )
+                steps.append((
+                    "Step 2: Bring all terms to one side",
+                    sp.latex(difference) + " = 0"
+                ))
+
+                variables = list(lhs.free_symbols | rhs.free_symbols)
 
                 if len(variables) == 1:
 
@@ -73,78 +71,58 @@ if st.button("Solve Now 🚀"):
                         coefficient = poly.coeff_monomial(x)
                         constant = poly.coeff_monomial(1)
 
-                        st.write("### Step 3: Move the constant")
-
-                        st.latex(
-                            sp.latex(coefficient * x)
-                            + " = "
-                            + sp.latex(-constant)
-                        )
-
-                        st.write("### Step 4: Divide by the coefficient")
+                        steps.append((
+                            "Step 3: Move the constant",
+                            sp.latex(coefficient*x) + " = " + sp.latex(-constant)
+                        ))
 
                         answer = sp.simplify(-constant / coefficient)
 
-                        st.latex(
+                        steps.append((
+                            "Step 4: Divide by the coefficient",
                             sp.latex(x) + " = " + sp.latex(answer)
-                        )
+                        ))
 
                         solution_text = f"{x} = {answer}"
-
-                        st.write("### Final Answer")
-                        st.success(solution_text)
 
                     # QUADRATIC EQUATION
                     elif degree == 2:
 
-                        st.write("### Step 3: Factorisation")
-
                         factorized = sp.factor(difference)
-
-                        st.latex(
-                            sp.latex(factorized) + " = 0"
-                        )
-
                         solutions = sp.solve(equation, x)
 
                         if factorized != difference and len(solutions) == 2:
 
-                            st.write(
-                                "### Step 4: Equate each factor to zero"
-                            )
+                            steps.append((
+                                "Step 3: Factorisation",
+                                sp.latex(factorized) + " = 0"
+                            ))
 
-                            factors = sp.Mul.make_args(factorized)
+                            steps.append((
+                                "Step 4: Equate each factor to zero",
+                                "Each factor is set equal to zero."
+                            ))
 
-                            for factor in factors:
+                            for factor in sp.Mul.make_args(factorized):
                                 if factor.has(x):
-                                    st.latex(
+                                    steps.append((
+                                        "Factor",
                                         sp.latex(factor) + " = 0"
-                                    )
-
-                            st.write("### Step 5: Find the values")
-
-                            for value in solutions:
-                                st.latex(
-                                    sp.latex(x) + " = " + sp.latex(value)
-                                )
+                                    ))
 
                         else:
-
-                            st.write(
-                                "### Step 4: Apply Quadratic Formula"
-                            )
 
                             a = poly.coeff_monomial(x**2)
                             b = poly.coeff_monomial(x)
                             c = poly.coeff_monomial(1)
 
-                            st.latex(
+                            steps.append((
+                                "Step 3: Apply Quadratic Formula",
                                 r"x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}"
-                            )
+                            ))
 
-                            st.write("Substitute the values:")
-
-                            st.latex(
+                            steps.append((
+                                "Step 4: Substitute the values",
                                 r"x = \frac{-("
                                 + sp.latex(b)
                                 + r") \pm \sqrt{("
@@ -156,72 +134,86 @@ if st.button("Solve Now 🚀"):
                                 + r")}}{2("
                                 + sp.latex(a)
                                 + r")}"
-                            )
+                            ))
 
-                            st.write("Simplified solutions:")
-
-                            for value in solutions:
-                                st.latex(
-                                    sp.latex(x) + " = " + sp.latex(value)
-                                )
+                        for value in solutions:
+                            steps.append((
+                                "Solution",
+                                sp.latex(x) + " = " + sp.latex(value)
+                            ))
 
                         solution_text = str(solutions)
-
-                        st.write("### Final Answer")
-                        st.success(solution_text)
 
                     else:
 
-                        st.write("### Step 3: Solve the equation")
-
                         solutions = sp.solve(equation, x)
+
+                        steps.append((
+                            "Step 3: Solve the equation",
+                            str(solutions)
+                        ))
 
                         solution_text = str(solutions)
 
-                        st.write("### Final Answer")
-                        st.success(solution_text)
-
                 else:
-
-                    st.write("### Step 3: Solve the equation")
 
                     solutions = sp.solve(equation)
 
-                    solution_text = str(solutions)
+                    steps.append((
+                        "Step 3: Solve the equation",
+                        str(solutions)
+                    ))
 
-                    st.write("### Final Answer")
-                    st.success(solution_text)
+                    solution_text = str(solutions)
 
             # EXPRESSION SOLVING
             else:
 
                 expression = sp.sympify(problem)
 
-                st.write("### Step 1: Given Expression")
-                st.latex(sp.latex(expression))
-
-                st.write("### Step 2: Simplification")
+                steps.append((
+                    "Step 1: Given Expression",
+                    sp.latex(expression)
+                ))
 
                 simplified = sp.simplify(expression)
-                st.latex(sp.latex(simplified))
 
-                st.write("### Step 3: Expansion")
+                steps.append((
+                    "Step 2: Simplification",
+                    sp.latex(simplified)
+                ))
 
                 expanded = sp.expand(simplified)
 
-                st.latex(sp.latex(expanded))
+                steps.append((
+                    "Step 3: Expansion",
+                    sp.latex(expanded)
+                ))
 
                 solution_text = str(expanded)
 
-                st.write("### Final Answer")
-                st.success(solution_text)
+            # DISPLAY STEPS
+            st.success("Solution generated successfully!")
 
-            # SAVE SUCCESSFUL SOLUTION TO HISTORY
+            for heading, content in steps:
+
+                st.write(f"### {heading}")
+
+                try:
+                    st.latex(content)
+                except Exception:
+                    st.write(content)
+
+            st.write("### Final Answer")
+            st.success(solution_text)
+
+            # SAVE COMPLETE SOLUTION TO HISTORY
             st.session_state.history.insert(
                 0,
                 {
                     "problem": problem,
-                    "answer": solution_text
+                    "answer": solution_text,
+                    "steps": steps
                 }
             )
 
@@ -235,7 +227,7 @@ if st.button("Solve Now 🚀"):
 
         st.warning("Please enter a mathematical problem.")
 
-# SOLUTION HISTORY SECTION
+# SOLUTION HISTORY
 st.divider()
 
 st.title("📚 Solution History")
@@ -251,17 +243,32 @@ if st.session_state.history:
 
     for index, item in enumerate(st.session_state.history, start=1):
 
-        with st.expander(f"Problem {index}: {item['problem']}"):
+        with st.expander(
+            f"Problem {index}: {item['problem']}"
+        ):
 
             st.write("**Question:**")
             st.code(item["problem"])
 
-            st.write("**Answer:**")
+            st.write("**Complete Step-by-Step Solution:**")
+
+            for heading, content in item["steps"]:
+
+                st.write(f"**{heading}**")
+
+                try:
+                    st.latex(content)
+                except Exception:
+                    st.write(content)
+
+            st.write("**Final Answer:**")
             st.success(item["answer"])
 
 else:
 
-    st.info("No previous solutions yet. Solve a problem to see your history!")
+    st.info(
+        "No previous solutions yet. Solve a problem to see your history!"
+    )
 
 st.divider()
 st.caption("Smart Math Solver | Mini Project")
