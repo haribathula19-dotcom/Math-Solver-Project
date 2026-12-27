@@ -2,6 +2,8 @@
 import streamlit as st
 import sympy as sp
 import ast
+import numpy as np
+import matplotlib.pyplot as plt
 
 st.set_page_config(
     page_title="Smart Math Solver",
@@ -26,7 +28,6 @@ if "history" not in st.session_state:
 # ==================================================
 
 def parse_matrix(raw):
-
     data = ast.literal_eval(raw)
 
     if not isinstance(data, list) or not data:
@@ -50,7 +51,6 @@ def parse_matrix(raw):
 
 
 def save_history(problem, answer, answer_latex, steps):
-
     st.session_state.history.insert(
         0,
         {
@@ -63,10 +63,21 @@ def save_history(problem, answer, answer_latex, steps):
 
 
 def display_steps(steps):
-
     for heading, content in steps:
         st.write(f"**{heading}**")
         st.latex(content)
+
+
+def make_expression(expression, variable):
+    if not variable.isidentifier():
+        raise ValueError("Enter a valid variable name.")
+
+    symbol = sp.Symbol(variable)
+    result = sp.sympify(
+        expression,
+        locals={variable: symbol}
+    )
+    return symbol, result
 
 
 # ==================================================
@@ -75,7 +86,6 @@ def display_steps(steps):
 
 st.title("🧮 Smart Math Solver")
 st.subheader("Your Personal Mathematics Assistant")
-
 st.write("Choose a mathematics topic to get started.")
 
 mode = st.selectbox(
@@ -84,13 +94,15 @@ mode = st.selectbox(
         "Equation & Expression Solver",
         "Matrices & Determinants",
         "Differentiation",
-        "Integration"
+        "Integration",
+        "Graph Plotting",
+        "Example Questions"
     ]
 )
 
 
 # ==================================================
-# MODULE 1: EQUATION AND EXPRESSION SOLVER
+# MODULE 1: EQUATIONS AND EXPRESSIONS
 # ==================================================
 
 if mode == "Equation & Expression Solver":
@@ -108,15 +120,11 @@ if mode == "Equation & Expression Solver":
 
             try:
                 steps = []
-                solution_text = ""
 
                 if "=" in problem:
-
                     left, right = problem.split("=", 1)
-
                     lhs = sp.sympify(left)
                     rhs = sp.sympify(right)
-
                     equation = sp.Eq(lhs, rhs)
 
                     steps.append((
@@ -131,160 +139,67 @@ if mode == "Equation & Expression Solver":
                         sp.latex(difference) + " = 0"
                     ))
 
-                    variables = list(
-                        lhs.free_symbols | rhs.free_symbols
-                    )
+                    variables = list(lhs.free_symbols | rhs.free_symbols)
 
                     if len(variables) == 1:
-
                         x = variables[0]
                         poly = sp.Poly(difference, x)
                         degree = poly.degree()
 
                         if degree == 1:
-
                             coefficient = poly.coeff_monomial(x)
                             constant = poly.coeff_monomial(1)
+                            answer = sp.simplify(-constant / coefficient)
 
                             steps.append((
                                 "Step 3: Move the constant",
                                 sp.latex(coefficient*x)
-                                + " = "
-                                + sp.latex(-constant)
+                                + " = " + sp.latex(-constant)
                             ))
-
-                            answer = sp.simplify(
-                                -constant / coefficient
-                            )
 
                             steps.append((
                                 "Step 4: Divide by the coefficient",
-                                sp.latex(x)
-                                + " = "
-                                + sp.latex(answer)
+                                sp.latex(x) + " = " + sp.latex(answer)
                             ))
 
-                            solution_text = f"{x} = {answer}"
-
-                        elif degree == 2:
-
-                            factorized = sp.factor(difference)
-                            solutions = sp.solve(equation, x)
-
-                            if factorized != difference and len(solutions) == 2:
-
-                                steps.append((
-                                    "Step 3: Factorisation",
-                                    sp.latex(factorized) + " = 0"
-                                ))
-
-                                steps.append((
-                                    "Step 4: Equate each factor to zero",
-                                    r"\text{Set each factor equal to zero}"
-                                ))
-
-                                for factor in sp.Mul.make_args(factorized):
-
-                                    if factor.has(x):
-                                        steps.append((
-                                            "Factor",
-                                            sp.latex(factor) + " = 0"
-                                        ))
-
-                            else:
-
-                                a = poly.coeff_monomial(x**2)
-                                b = poly.coeff_monomial(x)
-                                c = poly.coeff_monomial(1)
-
-                                steps.append((
-                                    "Step 3: Apply Quadratic Formula",
-                                    r"x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}"
-                                ))
-
-                                steps.append((
-                                    "Step 4: Substitute the values",
-                                    r"x = \frac{-("
-                                    + sp.latex(b)
-                                    + r") \pm \sqrt{("
-                                    + sp.latex(b)
-                                    + r")^2-4("
-                                    + sp.latex(a)
-                                    + r")("
-                                    + sp.latex(c)
-                                    + r")}}{2("
-                                    + sp.latex(a)
-                                    + r")}"
-                                ))
-
-                            for value in solutions:
-                                steps.append((
-                                    "Solution",
-                                    sp.latex(x) + " = " + sp.latex(value)
-                                ))
-
-                            solution_text = str(solutions)
+                            solution = f"{x} = {answer}"
 
                         else:
-
                             solutions = sp.solve(equation, x)
-
                             steps.append((
                                 "Step 3: Solve the equation",
                                 sp.latex(solutions)
                             ))
-
-                            solution_text = str(solutions)
+                            solution = str(solutions)
 
                     else:
-
                         solutions = sp.solve(equation)
-
                         steps.append((
                             "Step 3: Solve the equation",
                             sp.latex(solutions)
                         ))
-
-                        solution_text = str(solutions)
+                        solution = str(solutions)
 
                 else:
-
                     expression = sp.sympify(problem)
-
-                    steps.append((
-                        "Step 1: Given Expression",
-                        sp.latex(expression)
-                    ))
-
                     simplified = sp.simplify(expression)
-
-                    steps.append((
-                        "Step 2: Simplification",
-                        sp.latex(simplified)
-                    ))
-
                     expanded = sp.expand(simplified)
 
-                    steps.append((
-                        "Step 3: Expansion",
-                        sp.latex(expanded)
-                    ))
+                    steps.extend([
+                        ("Step 1: Given Expression", sp.latex(expression)),
+                        ("Step 2: Simplification", sp.latex(simplified)),
+                        ("Step 3: Expansion", sp.latex(expanded))
+                    ])
 
-                    solution_text = str(expanded)
+                    solution = str(expanded)
 
                 st.success("Solution generated successfully!")
-
                 display_steps(steps)
 
                 st.write("### Final Answer")
-                st.success(solution_text)
+                st.success(solution)
 
-                save_history(
-                    problem,
-                    solution_text,
-                    None,
-                    steps
-                )
+                save_history(problem, solution, None, steps)
 
             except Exception:
                 st.error("Invalid expression! Please try again.")
@@ -301,10 +216,7 @@ elif mode == "Matrices & Determinants":
 
     st.write("### Matrix Calculator")
 
-    st.info(
-        "Enter matrices using square brackets. "
-        "Example: [[1, 2], [3, 4]]"
-    )
+    st.info("Example matrix: [[1, 2], [3, 4]]")
 
     operation = st.selectbox(
         "Select Matrix Operation",
@@ -335,7 +247,6 @@ elif mode == "Matrices & Determinants":
     matrix_b_input = ""
 
     if operation in binary_operations:
-
         matrix_b_input = st.text_area(
             "Enter Matrix B:",
             value="[[5, 6], [7, 8]]",
@@ -345,199 +256,102 @@ elif mode == "Matrices & Determinants":
     if st.button("Calculate Matrix 🚀", key="matrix_solve"):
 
         try:
-
             A = parse_matrix(matrix_a_input)
-
-            steps = []
-
-            steps.append((
-                "Step 1: Given Matrix A",
-                sp.latex(A)
-            ))
-
-            st.success("Matrix A detected successfully!")
-
-            st.write("### Step 1: Given Matrix A")
-            st.latex(sp.latex(A))
-
+            steps = [("Step 1: Given Matrix A", sp.latex(A))]
             result = None
 
             if operation == "Determinant":
-
                 if A.rows != A.cols:
-                    raise ValueError(
-                        "Determinant requires a square matrix."
-                    )
+                    raise ValueError("Determinant requires a square matrix.")
 
-                det = A.det()
-
+                result = A.det()
                 steps.append((
-                    "Step 2: Determinant of Matrix A",
-                    r"\det(A)"
+                    "Step 2: Calculate determinant",
+                    r"\det(A) = " + sp.latex(result)
                 ))
 
                 if A.shape == (2, 2):
-
                     a, b = A[0, 0], A[0, 1]
                     c, d = A[1, 0], A[1, 1]
-
-                    calculation = a*d - b*c
-
                     steps.append((
                         "Step 3: Apply ad - bc",
                         sp.latex(a) + r"\times" + sp.latex(d)
-                        + " - "
-                        + sp.latex(b) + r"\times" + sp.latex(c)
+                        + " - " + sp.latex(b) + r"\times" + sp.latex(c)
                     ))
-
-                    steps.append((
-                        "Step 4: Simplification",
-                        sp.latex(calculation)
-                    ))
-
-                else:
-
-                    steps.append((
-                        "Step 3: Calculate determinant",
-                        r"\det(A) = " + sp.latex(det)
-                    ))
-
-                result = det
 
             elif operation == "Inverse":
-
                 if A.rows != A.cols:
-                    raise ValueError(
-                        "Inverse requires a square matrix."
-                    )
-
-                det = A.det()
+                    raise ValueError("Inverse requires a square matrix.")
+                if A.det() == 0:
+                    raise ValueError("Inverse does not exist because determinant is zero.")
 
                 steps.append((
                     "Step 2: Calculate determinant",
-                    r"\det(A) = " + sp.latex(det)
+                    r"\det(A) = " + sp.latex(A.det())
                 ))
-
-                if det == 0:
-                    raise ValueError(
-                        "Inverse does not exist because determinant is zero."
-                    )
-
                 result = A.inv()
-
-                steps.append((
-                    "Step 3: Calculate inverse",
-                    sp.latex(result)
-                ))
+                steps.append(("Step 3: Calculate inverse", sp.latex(result)))
 
             elif operation == "Transpose":
-
                 result = A.T
-
                 steps.append((
                     "Step 2: Interchange rows and columns",
                     sp.latex(result)
                 ))
 
             elif operation == "Rank":
-
                 result = A.rank()
-
                 steps.append((
                     "Step 2: Calculate matrix rank",
                     r"\operatorname{Rank}(A) = " + sp.latex(result)
                 ))
 
             elif operation == "Trace":
-
                 if A.rows != A.cols:
-                    raise ValueError(
-                        "Trace requires a square matrix."
-                    )
-
+                    raise ValueError("Trace requires a square matrix.")
                 result = A.trace()
-
                 steps.append((
-                    "Step 2: Add the diagonal elements",
+                    "Step 2: Add diagonal elements",
                     r"\operatorname{Trace}(A) = " + sp.latex(result)
                 ))
 
             else:
-
                 B = parse_matrix(matrix_b_input)
-
-                steps.append((
-                    "Step 2: Given Matrix B",
-                    sp.latex(B)
-                ))
-
-                st.write("### Step 2: Given Matrix B")
-                st.latex(sp.latex(B))
+                steps.append(("Step 2: Given Matrix B", sp.latex(B)))
 
                 if operation == "Addition (A + B)":
-
                     if A.shape != B.shape:
-                        raise ValueError(
-                            "Both matrices must have the same dimensions."
-                        )
-
+                        raise ValueError("Both matrices must have the same dimensions.")
                     result = A + B
-
-                    steps.append((
-                        "Step 3: Add corresponding elements",
-                        sp.latex(result)
-                    ))
+                    steps.append(("Step 3: Add corresponding elements", sp.latex(result)))
 
                 elif operation == "Subtraction (A - B)":
-
                     if A.shape != B.shape:
-                        raise ValueError(
-                            "Both matrices must have the same dimensions."
-                        )
-
+                        raise ValueError("Both matrices must have the same dimensions.")
                     result = A - B
+                    steps.append(("Step 3: Subtract corresponding elements", sp.latex(result)))
 
-                    steps.append((
-                        "Step 3: Subtract corresponding elements",
-                        sp.latex(result)
-                    ))
-
-                elif operation == "Multiplication (A × B)":
-
+                else:
                     if A.cols != B.rows:
-                        raise ValueError(
-                            "Columns of A must equal rows of B."
-                        )
-
+                        raise ValueError("Columns of A must equal rows of B.")
                     result = A * B
+                    steps.append(("Step 3: Multiply rows and columns", sp.latex(result)))
 
-                    steps.append((
-                        "Step 3: Multiply rows and columns",
-                        sp.latex(result)
-                    ))
-
+            st.success("Matrix calculation completed!")
             st.write("### Step-by-Step Solution")
-            display_steps(steps[1:])
+            display_steps(steps)
 
             st.write("### Final Answer")
-
             if isinstance(result, sp.MatrixBase):
                 st.latex(sp.latex(result))
             else:
                 st.success(str(result))
 
-            answer_text = str(result)
-            answer_latex = sp.latex(result)
-
             save_history(
                 operation + " | A = " + matrix_a_input
-                + (
-                    " | B = " + matrix_b_input
-                    if operation in binary_operations
-                    else ""
-                ),
-                answer_text,
-                answer_latex,
+                + (" | B = " + matrix_b_input if operation in binary_operations else ""),
+                str(result),
+                sp.latex(result),
                 steps
             )
 
@@ -552,10 +366,6 @@ elif mode == "Matrices & Determinants":
 elif mode == "Differentiation":
 
     st.write("### Differentiation Calculator")
-
-    st.info(
-        "Calculate derivatives of mathematical expressions."
-    )
 
     expression_input = st.text_input(
         "Enter the expression:",
@@ -575,57 +385,40 @@ elif mode == "Differentiation":
     if st.button("Differentiate 🚀", key="differentiate"):
 
         try:
-
             if not expression_input.strip():
                 raise ValueError("Please enter an expression.")
 
-            if not variable_name.isidentifier():
-                raise ValueError("Enter a valid variable name.")
+            x, expression = make_expression(expression_input, variable_name)
 
-            x = sp.Symbol(variable_name)
+            steps = [
+                ("Step 1: Given Expression", sp.latex(expression)),
+                (
+                    "Step 2: Apply Differentiation",
+                    r"\frac{d}{d" + variable_name + r"}"
+                    + r"\left(" + sp.latex(expression) + r"\right)"
+                )
+            ]
 
-            expression = sp.sympify(
-                expression_input,
-                locals={variable_name: x}
-            )
-
-            steps = []
-
-            steps.append((
-                "Step 1: Given Expression",
-                sp.latex(expression)
-            ))
-
-            steps.append((
-                "Step 2: Apply Differentiation",
-                r"\frac{d}{d" + variable_name + "}"
-                + r"\left(" + sp.latex(expression) + r"\right)"
-            ))
-
-            current = expression
+            result = expression
 
             for i in range(1, order + 1):
-
-                current = sp.diff(current, x)
-
+                result = sp.diff(result, x)
                 steps.append((
                     f"Step {i + 2}: Derivative {i}",
-                    sp.latex(current)
+                    sp.latex(result)
                 ))
 
             st.success("Differentiation completed successfully!")
-
             st.write("### Step-by-Step Solution")
             display_steps(steps)
 
             st.write("### Final Answer")
-            st.latex(sp.latex(current))
+            st.latex(sp.latex(result))
 
             save_history(
-                f"Derivative of {expression_input} "
-                f"(Order {order}, variable {variable_name})",
-                str(current),
-                sp.latex(current),
+                f"Derivative of {expression_input} (Order {order})",
+                str(result),
+                sp.latex(result),
                 steps
             )
 
@@ -641,10 +434,6 @@ elif mode == "Integration":
 
     st.write("### Integration Calculator")
 
-    st.info(
-        "Calculate indefinite and definite integrals."
-    )
-
     expression_input = st.text_input(
         "Enter the expression:",
         placeholder="Example: x**2 + 3*x"
@@ -657,83 +446,54 @@ elif mode == "Integration":
 
     integration_type = st.radio(
         "Select Integration Type",
-        [
-            "Indefinite Integration",
-            "Definite Integration"
-        ]
+        ["Indefinite Integration", "Definite Integration"]
     )
 
-    lower_limit = 0
-    upper_limit = 1
-
     if integration_type == "Definite Integration":
-
         col1, col2 = st.columns(2)
 
         with col1:
-            lower_limit = st.text_input(
-                "Lower Limit",
-                value="0"
-            )
+            lower_limit = st.text_input("Lower Limit", value="0")
 
         with col2:
-            upper_limit = st.text_input(
-                "Upper Limit",
-                value="2"
-            )
+            upper_limit = st.text_input("Upper Limit", value="2")
 
     if st.button("Integrate 🚀", key="integrate"):
 
         try:
-
             if not expression_input.strip():
                 raise ValueError("Please enter an expression.")
 
-            if not variable_name.isidentifier():
-                raise ValueError("Enter a valid variable name.")
+            x, expression = make_expression(expression_input, variable_name)
 
-            x = sp.Symbol(variable_name)
-
-            expression = sp.sympify(
-                expression_input,
-                locals={variable_name: x}
-            )
-
-            steps = []
-
-            steps.append((
-                "Step 1: Given Expression",
-                sp.latex(expression)
-            ))
+            steps = [
+                ("Step 1: Given Expression", sp.latex(expression))
+            ]
 
             if integration_type == "Indefinite Integration":
 
                 steps.append((
                     "Step 2: Apply Integration",
-                    r"\int " + sp.latex(expression)
-                    + r"\,d" + variable_name
+                    r"\int " + sp.latex(expression) + r"\,d" + variable_name
                 ))
 
                 result = sp.integrate(expression, x)
+                final_latex = sp.latex(result) + r" + C"
+                answer = str(result) + " + C"
 
                 steps.append((
                     "Step 3: Integrate the expression",
-                    sp.latex(result)
+                    final_latex
                 ))
 
-                final_latex = sp.latex(result) + " + C"
-                answer_text = str(result) + " + C"
-
             else:
-
                 a = sp.sympify(lower_limit)
                 b = sp.sympify(upper_limit)
 
                 steps.append((
                     "Step 2: Apply Definite Integration",
                     r"\int_{" + sp.latex(a) + "}^{" + sp.latex(b)
-                    + "} " + sp.latex(expression)
-                    + r"\,d" + variable_name
+                    + "} " + sp.latex(expression) + r"\,d" + variable_name
                 ))
 
                 antiderivative = sp.integrate(expression, x)
@@ -745,25 +505,19 @@ elif mode == "Integration":
 
                 steps.append((
                     "Step 4: Apply Upper and Lower Limits",
-                    r"F(" + sp.latex(b) + r") - F("
-                    + sp.latex(a) + ")"
+                    r"F(" + sp.latex(b) + r") - F(" + sp.latex(a) + ")"
                 ))
 
-                result = sp.integrate(
-                    expression,
-                    (x, a, b)
-                )
+                result = sp.integrate(expression, (x, a, b))
+                final_latex = sp.latex(result)
+                answer = str(result)
 
                 steps.append((
                     "Step 5: Calculate the Final Value",
-                    sp.latex(result)
+                    final_latex
                 ))
 
-                final_latex = sp.latex(result)
-                answer_text = str(result)
-
             st.success("Integration completed successfully!")
-
             st.write("### Step-by-Step Solution")
             display_steps(steps)
 
@@ -772,7 +526,7 @@ elif mode == "Integration":
 
             save_history(
                 f"{integration_type}: {expression_input}",
-                answer_text,
+                answer,
                 final_latex,
                 steps
             )
@@ -782,11 +536,257 @@ elif mode == "Integration":
 
 
 # ==================================================
+# MODULE 5: GRAPH PLOTTING
+# ==================================================
+
+elif mode == "Graph Plotting":
+
+    st.write("### Mathematical Graph Plotter")
+
+    st.info(
+        "Enter one function per line. "
+        "Example: x**2 or sin(x)"
+    )
+
+    functions_input = st.text_area(
+        "Enter mathematical functions:",
+        value="x**2\n2*x + 3\nsin(x)",
+        height=120
+    )
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        x_min = st.number_input(
+            "X-axis minimum",
+            value=-10.0
+        )
+
+    with col2:
+        x_max = st.number_input(
+            "X-axis maximum",
+            value=10.0
+        )
+
+    if st.button("Generate Graph 📈", key="generate_graph"):
+
+        try:
+            if x_min >= x_max:
+                raise ValueError("Maximum value must be greater than minimum value.")
+
+            function_lines = [
+                line.strip()
+                for line in functions_input.splitlines()
+                if line.strip()
+            ]
+
+            if not function_lines:
+                raise ValueError("Please enter at least one function.")
+
+            x = sp.Symbol("x")
+            x_values = np.linspace(x_min, x_max, 500)
+
+            fig, ax = plt.subplots(figsize=(9, 5))
+
+            plotted = 0
+            graph_steps = []
+
+            for function_text in function_lines:
+
+                expression = sp.sympify(
+                    function_text,
+                    locals={"x": x}
+                )
+
+                if expression.free_symbols - {x}:
+                    raise ValueError(
+                        f"Function {function_text} contains unsupported variables."
+                    )
+
+                function = sp.lambdify(x, expression, modules=["numpy"])
+
+                y_values = np.asarray(
+                    function(x_values),
+                    dtype=float
+                )
+
+                if y_values.ndim == 0:
+                    y_values = np.full_like(x_values, y_values)
+
+                y_values = np.broadcast_to(y_values, x_values.shape)
+                y_values = np.where(
+                    np.isfinite(y_values),
+                    y_values,
+                    np.nan
+                )
+
+                ax.plot(
+                    x_values,
+                    y_values,
+                    label=f"y = {function_text}"
+                )
+
+                graph_steps.append((
+                    f"Function {plotted + 1}",
+                    sp.latex(sp.Eq(sp.Symbol("y"), expression))
+                ))
+
+                plotted += 1
+
+            ax.axhline(0, linewidth=1)
+            ax.axvline(0, linewidth=1)
+            ax.set_xlabel("X-axis")
+            ax.set_ylabel("Y-axis")
+            ax.set_title("Smart Math Solver - Function Graph")
+            ax.grid(True, alpha=0.3)
+            ax.legend()
+
+            st.success("Graph generated successfully!")
+            st.pyplot(fig)
+            plt.close(fig)
+
+            st.write("### Functions Plotted")
+            display_steps(graph_steps)
+
+            save_history(
+                "Graph: " + ", ".join(function_lines),
+                f"{plotted} function(s) plotted",
+                None,
+                graph_steps
+            )
+
+        except Exception as error:
+            st.error(f"Unable to generate graph: {error}")
+
+
+# ==================================================
+# MODULE 6: EXAMPLE QUESTIONS
+# ==================================================
+
+elif mode == "Example Questions":
+
+    st.write("### Ready-Made Mathematics Examples")
+
+    topic = st.selectbox(
+        "Select Mathematics Topic",
+        [
+            "Linear Equations",
+            "Quadratic Equations",
+            "Simplification",
+            "Matrices",
+            "Differentiation",
+            "Integration"
+        ]
+    )
+
+    examples = {
+        "Linear Equations": [
+            ("2*x + 5 = 15", "x = 5"),
+            ("3*x + 6 = 18", "x = 4"),
+            ("5*x - 10 = 20", "x = 6")
+        ],
+        "Quadratic Equations": [
+            ("x**2 - 4 = 0", "[-2, 2]"),
+            ("x**2 + 5*x + 6 = 0", "[-3, -2]"),
+            ("x**2 - 9 = 0", "[-3, 3]")
+        ],
+        "Simplification": [
+            ("(x + 2)**2", "x**2 + 4*x + 4"),
+            ("(a + b)**2", "a**2 + 2*a*b + b**2"),
+            ("sqrt(25)", "5")
+        ],
+        "Matrices": [
+            ("Determinant of [[1, 2], [3, 4]]", "-2"),
+            ("Transpose of [[1, 2], [3, 4]]", "[[1, 3], [2, 4]]"),
+            ("Rank of [[1, 2], [2, 4]]", "1")
+        ],
+        "Differentiation": [
+            ("Derivative of x**2", "2*x"),
+            ("Derivative of x**3", "3*x**2"),
+            ("Derivative of sin(x)", "cos(x)")
+        ],
+        "Integration": [
+            ("Integral of x**2", "x**3/3 + C"),
+            ("Integral of 2*x", "x**2 + C"),
+            ("Integral of cos(x)", "sin(x) + C")
+        ]
+    }
+
+    selected_example = st.selectbox(
+        "Choose an Example",
+        [item[0] for item in examples[topic]]
+    )
+
+    expected_answer = dict(examples[topic])[selected_example]
+
+    st.write("### Selected Question")
+    st.code(selected_example)
+
+    if st.button("Show Example Answer 💡", key="show_example"):
+
+        if topic == "Linear Equations" or topic == "Quadratic Equations":
+            left, right = selected_example.split("=", 1)
+            variable = list(
+                sp.sympify(left).free_symbols |
+                sp.sympify(right).free_symbols
+            )
+
+            if len(variable) == 1:
+                result = sp.solve(
+                    sp.Eq(sp.sympify(left), sp.sympify(right)),
+                    variable[0]
+                )
+                st.latex(
+                    sp.latex(variable[0]) + " = " + sp.latex(result)
+                )
+            else:
+                st.write(expected_answer)
+
+        elif topic == "Simplification":
+            expression = sp.sympify(selected_example)
+            result = sp.expand(sp.simplify(expression))
+            st.latex(sp.latex(result))
+
+        elif topic == "Matrices":
+            if selected_example.startswith("Determinant"):
+                matrix = parse_matrix("[[1, 2], [3, 4]]")
+                result = matrix.det()
+                st.latex(r"\det(A) = " + sp.latex(result))
+
+            elif selected_example.startswith("Transpose"):
+                matrix = parse_matrix("[[1, 2], [3, 4]]")
+                result = matrix.T
+                st.latex(sp.latex(result))
+
+            else:
+                matrix = parse_matrix("[[1, 2], [2, 4]]")
+                result = matrix.rank()
+                st.write(f"Rank = {result}")
+
+        elif topic == "Differentiation":
+            expression_text = selected_example.replace(
+                "Derivative of ", ""
+            )
+            x = sp.Symbol("x")
+            result = sp.diff(sp.sympify(expression_text), x)
+            st.latex(sp.latex(result))
+
+        elif topic == "Integration":
+            expression_text = selected_example.replace(
+                "Integral of ", ""
+            )
+            x = sp.Symbol("x")
+            result = sp.integrate(sp.sympify(expression_text), x)
+            st.latex(sp.latex(result) + " + C")
+
+        st.success("Expected Answer: " + expected_answer)
+
+
+# ==================================================
 # SOLUTION HISTORY
 # ==================================================
 
 st.divider()
-
 st.title("📚 Solution History")
 
 if st.session_state.history:
@@ -794,7 +794,6 @@ if st.session_state.history:
     st.write("Your previously solved problems:")
 
     if st.button("🗑️ Clear History"):
-
         st.session_state.history = []
         st.rerun()
 
@@ -811,7 +810,6 @@ if st.session_state.history:
             st.code(item["problem"])
 
             st.write("**Complete Step-by-Step Solution:**")
-
             display_steps(item["steps"])
 
             st.write("**Final Answer:**")
@@ -829,5 +827,4 @@ else:
     )
 
 st.divider()
-
 st.caption("Smart Math Solver | Mini Project")
