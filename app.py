@@ -46,10 +46,14 @@ if st.button("Solve Now 🚀"):
                 solution = sp.solve(equation)
 
                 st.write("### Final Answer")
-                st.success(str(solution))
 
-            else:
-                expression = sp.sympify(problem)
+if solution:
+    st.success(f"x = {solution[0]}")
+else:
+    st.warning("No solution found.")
+
+else:
+    expression = sp.sympify(problem)
 
                 st.write("### Step 1: Given Expression")
                 st.latex(sp.latex(expression))
