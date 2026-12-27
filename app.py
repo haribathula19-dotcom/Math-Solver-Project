@@ -15,6 +15,10 @@ with open("style.css", encoding="utf-8") as f:
         unsafe_allow_html=True
     )
 
+# Initialize Solution History
+if "history" not in st.session_state:
+    st.session_state.history = []
+
 # App Heading
 st.title("🧮 Smart Math Solver")
 st.subheader("Your Personal Mathematics Assistant")
@@ -31,6 +35,9 @@ if st.button("Solve Now 🚀"):
     if problem.strip():
 
         try:
+            solution_text = ""
+
+            # EQUATION SOLVING
             if "=" in problem:
 
                 left, right = problem.split("=", 1)
@@ -82,8 +89,10 @@ if st.button("Solve Now 🚀"):
                             sp.latex(x) + " = " + sp.latex(answer)
                         )
 
+                        solution_text = f"{x} = {answer}"
+
                         st.write("### Final Answer")
-                        st.success(f"{x} = {answer}")
+                        st.success(solution_text)
 
                     # QUADRATIC EQUATION
                     elif degree == 2:
@@ -156,8 +165,10 @@ if st.button("Solve Now 🚀"):
                                     sp.latex(x) + " = " + sp.latex(value)
                                 )
 
+                        solution_text = str(solutions)
+
                         st.write("### Final Answer")
-                        st.success(str(solutions))
+                        st.success(solution_text)
 
                     else:
 
@@ -165,8 +176,10 @@ if st.button("Solve Now 🚀"):
 
                         solutions = sp.solve(equation, x)
 
+                        solution_text = str(solutions)
+
                         st.write("### Final Answer")
-                        st.success(str(solutions))
+                        st.success(solution_text)
 
                 else:
 
@@ -174,8 +187,10 @@ if st.button("Solve Now 🚀"):
 
                     solutions = sp.solve(equation)
 
+                    solution_text = str(solutions)
+
                     st.write("### Final Answer")
-                    st.success(str(solutions))
+                    st.success(solution_text)
 
             # EXPRESSION SOLVING
             else:
@@ -193,10 +208,22 @@ if st.button("Solve Now 🚀"):
                 st.write("### Step 3: Expansion")
 
                 expanded = sp.expand(simplified)
+
                 st.latex(sp.latex(expanded))
 
+                solution_text = str(expanded)
+
                 st.write("### Final Answer")
-                st.success(str(expanded))
+                st.success(solution_text)
+
+            # SAVE SUCCESSFUL SOLUTION TO HISTORY
+            st.session_state.history.insert(
+                0,
+                {
+                    "problem": problem,
+                    "answer": solution_text
+                }
+            )
 
         except Exception:
 
@@ -207,6 +234,34 @@ if st.button("Solve Now 🚀"):
     else:
 
         st.warning("Please enter a mathematical problem.")
+
+# SOLUTION HISTORY SECTION
+st.divider()
+
+st.title("📚 Solution History")
+
+if st.session_state.history:
+
+    st.write("Your previously solved problems:")
+
+    if st.button("🗑️ Clear History"):
+
+        st.session_state.history = []
+        st.rerun()
+
+    for index, item in enumerate(st.session_state.history, start=1):
+
+        with st.expander(f"Problem {index}: {item['problem']}"):
+
+            st.write("**Question:**")
+            st.code(item["problem"])
+
+            st.write("**Answer:**")
+            st.success(item["answer"])
+
+else:
+
+    st.info("No previous solutions yet. Solve a problem to see your history!")
 
 st.divider()
 st.caption("Smart Math Solver | Mini Project")
