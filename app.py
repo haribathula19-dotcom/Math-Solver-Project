@@ -8,6 +8,9 @@ st.set_page_config(
     layout="centered"
 )
 
+with open("style.css") as f:
+    st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+
 st.title("🧮 Smart Math Solver")
 st.subheader("Your Personal Mathematics Assistant")
 
