@@ -9,9 +9,9 @@ st.set_page_config(
 )
 
 st.title("🧮 Smart Math Solver")
-st.subheader("Solve mathematical problems easily!")
+st.subheader("Your Personal Mathematics Assistant")
 
-st.write("Enter your mathematical expression or equation below.")
+st.write("Enter your mathematical expression or equation.")
 
 problem = st.text_input(
     "Enter your problem:",
@@ -26,22 +26,26 @@ if st.button("Solve Now 🚀"):
             x, a, b = sp.symbols('x a b')
 
             if "=" in problem:
-                left, right = problem.split("=")
+                left, right = problem.split("=", 1)
 
-                equation = sp.Eq(
-                    sp.sympify(left),
-                    sp.sympify(right)
-                )
+                lhs = sp.sympify(left)
+                rhs = sp.sympify(right)
+
+                equation = sp.Eq(lhs, rhs)
 
                 st.success("Equation detected!")
 
                 st.write("### Step 1: Given Equation")
                 st.latex(sp.latex(equation))
 
-                st.write("### Step 2: Solving")
+                st.write("### Step 2: Bring all terms to one side")
+                difference = sp.expand(lhs - rhs)
+                st.latex(sp.latex(difference) + " = 0")
+
+                st.write("### Step 3: Solve the equation")
                 solution = sp.solve(equation)
 
-                st.write("### Step 3: Final Answer")
+                st.write("### Final Answer")
                 st.success(str(solution))
 
             else:
@@ -50,26 +54,22 @@ if st.button("Solve Now 🚀"):
                 st.write("### Step 1: Given Expression")
                 st.latex(sp.latex(expression))
 
-                simplified = sp.simplify(expression)
-                expanded = sp.expand(expression)
-
                 st.write("### Step 2: Simplification")
+                simplified = sp.simplify(expression)
                 st.latex(sp.latex(simplified))
 
                 st.write("### Step 3: Expansion")
+                expanded = sp.expand(simplified)
                 st.latex(sp.latex(expanded))
 
                 st.write("### Final Answer")
                 st.success(str(expanded))
 
         except Exception:
-            st.error(
-                "Invalid mathematical expression. Please try again."
-            )
+            st.error("Invalid expression! Please try again.")
 
     else:
         st.warning("Please enter a mathematical problem.")
 
 st.divider()
-
 st.caption("Smart Math Solver | Mini Project")
